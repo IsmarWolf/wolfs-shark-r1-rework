@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isDesktop, webHidSupported, connectMouse } from "./device";
 import { mountMouse, BUTTONS, type ButtonRole } from "./mouse3d";
 
 // ---------- Types & constants ----------
@@ -964,11 +964,24 @@ confirmClick($("factory-reset"), "Click again to reset the mouse", async () => {
   }
 });
 
+// Web build: tray/autostart/Windows settings don't exist; the mouse needs a one-time WebHID grant.
+if (!isDesktop) {
+  $("app-card").hidden = true;
+  $("mouse-settings").hidden = true;
+  $("browser-warn").hidden = webHidSupported;
+  $("connect").addEventListener("click", () =>
+    connectMouse()
+      .then((ok) => (ok ? pollDevice() : toast("Pick the Attack Shark R1 in the list", "err")))
+      .catch((e) => e?.name !== "NotFoundError" && toast(e instanceof Error ? e.message : String(e), "err")),
+  );
+}
+
 async function pollDevice() {
   let dev: Device = null;
   try {
     dev = await invoke<Device>("device_status");
   } catch {}
+  $("connect").hidden = isDesktop || !webHidSupported || !!dev;
   $("device").className = "pill " + (dev ? "pill-on" : "pill-off");
   $("device-text").textContent = dev ? `${dev.connection}${dev.asleep ? " · Asleep" : " · Connected"}` : "Not connected";
   const batt = $("battery");

@@ -8,6 +8,10 @@
     <script type="module" src="/src/main.ts" defer></script>
   </head>
   <body>
+    <div id="browser-warn" class="browser-warn" role="alert" hidden>
+      This browser can't talk to the mouse. Open this page in <b>Chrome</b> or <b>Edge</b> (or another Chromium browser) on a computer,
+      or download the desktop app from the releases page.
+    </div>
     <header class="topbar">
       <div class="brand">
         <img class="brand-logo" src="/src/assets/logo.png" alt="Wolf Attack" />
@@ -27,6 +31,7 @@
         </button>
         <label class="profile-pick"><span>Profile</span><select id="profile-select" aria-label="Active profile"></select></label>
         <div id="battery" class="pill" tabindex="0" hidden><span class="batt"><span id="battery-fill"></span></span><span id="battery-text"></span></div>
+        <button id="connect" class="secondary" type="button" hidden>Connect mouse</button>
         <div id="device" class="pill pill-off"><span class="dot"></span><span id="device-text">Searching…</span></div>
       </div>
     </header>
@@ -126,7 +131,7 @@
               <label class="slider-row"><span>Debounce</span><input id="debounce" type="range" min="2" max="25" /><output id="debounce-out"></output></label>
               <p class="note">Lower is faster. Raise it if a worn switch starts double-clicking.</p>
             </section>
-            <section class="card">
+            <section id="app-card" class="card">
               <div class="card-head"><h2>App</h2></div>
               <label class="toggle"><input id="tray" type="checkbox" /><span><b>Keep running in the tray</b><small>Closing the window leaves R1 Control running by the clock. Click the icon to reopen, right-click to quit.</small></span></label>
               <label class="toggle"><input id="autostart" type="checkbox" /><span><b>Start with Windows</b><small>Opens quietly in the tray when you sign in.</small></span></label>
