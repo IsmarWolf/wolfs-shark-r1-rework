@@ -28,6 +28,7 @@ export const webHidSupported = !!hid;
 // ---- Live status, fed by the mouse's status input reports ----
 const live = { battery: null as number | null, asleep: false, dpiStage: null as number | null, acked: false };
 const listening = new WeakSet<HIDDevice>();
+let lastSeen = "";
 
 const ours = (d: HIDDevice) => d.vendorId === P.VID && (d.productId === P.PID_WIRED || d.productId === P.PID_DONGLE);
 const hasPage = (d: HIDDevice, page: number) => d.collections.some((c) => c.usagePage === page);
@@ -51,8 +52,10 @@ function onInput(e: Event) {
 async function findMouse(): Promise<HIDDevice | null> {
   if (!hid) return null;
   const devs = (await hid.getDevices()).filter(ours);
+  const notes: string[] = [];
   for (const d of devs) {
-    if (!d.opened) await d.open().catch(() => {});
+    if (!d.opened) await d.open().catch((e) => notes.push(`open failed: ${e?.message ?? e}`));
+    notes.push(`${d.productId.toString(16)} pages ${d.collections.map((c) => c.usagePage.toString(16)).join(",") || "none"}${d.opened ? "" : " (closed)"}`);
     if (d.opened && hasPage(d, P.STATUS_USAGE_PAGE) && !listening.has(d)) {
       d.addEventListener("inputreport", onInput);
       listening.add(d);
@@ -60,6 +63,8 @@ async function findMouse(): Promise<HIDDevice | null> {
   }
   const feature = devs.find((d) => d.opened && hasPage(d, P.FEATURE_USAGE_PAGE)) ?? null;
   if (!feature) Object.assign(live, { battery: null, asleep: false, dpiStage: null });
+  // What the browser actually exposed, for the "not found" error.
+  lastSeen = devs.length ? notes.join("; ") : "no permitted device";
   return feature;
 }
 
@@ -87,7 +92,7 @@ function sendReport(dev: HIDDevice, r: Uint8Array) {
 // Same pacing and 2.4G retries as send() in lib.rs; see the comments there.
 async function send(commands: Uint8Array[][]) {
   const dev = await findMouse();
-  if (!dev) throw new Error("Mouse not found. Press Connect mouse, and close the vendor app.");
+  if (!dev) throw new Error(`Mouse not found. Press Connect mouse, and close the vendor app. [${lastSeen}]`);
   const wireless = dev.productId === P.PID_DONGLE;
   for (const cmd of commands) {
     const isMacro = cmd[0][0] === 0x09;
