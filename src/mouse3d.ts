@@ -92,7 +92,8 @@ function drawRight(g: G) {
   for (let i = 0; i < 6; i++) g.fillRect(470, 830 + i * 22, 90, 8);
 }
 
-function buttonTexture(draw: (g: G) => void) {
+// white = inverted film for the white shell: dark glyphs on a light ground.
+function buttonTexture(draw: (g: G) => void, white = false) {
   const c = document.createElement("canvas");
   c.width = 600; c.height = 1000;
   const g = c.getContext("2d")!;
@@ -104,7 +105,16 @@ function buttonTexture(draw: (g: G) => void) {
   }
   g.strokeStyle = g.fillStyle = INK; g.lineCap = "butt";
   draw(g);
-  const tex = new THREE.CanvasTexture(c);
+  let src = c;
+  if (white) {
+    // invert + hue-rotate keeps the teal accent teal while black/white swap
+    src = document.createElement("canvas");
+    src.width = 600; src.height = 1000;
+    const g2 = src.getContext("2d")!;
+    g2.filter = "invert(0.92) hue-rotate(180deg)";
+    g2.drawImage(c, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(src);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false; // v = 0 is the front edge, matching canvas top
   tex.anisotropy = 8;
@@ -153,6 +163,7 @@ async function loadMouse() {
     return std.get(m)!;
   };
   const buttons = new Map<ButtonRole, Btn>();
+  const films: { mat: THREE.MeshStandardMaterial; dark: THREE.Texture; white: THREE.Texture }[] = [];
   const add = (role: ButtonRole, obj: THREE.Object3D, mats: THREE.MeshStandardMaterial[], b: Pick<Btn, "rotate" | "move">) =>
     buttons.set(role, { obj, mats, ...b, basePos: obj.position.clone(), baseQuat: obj.quaternion.clone(), t: 0, pressUntil: 0 });
   for (const mesh of [...model.children] as THREE.Mesh[]) {
@@ -176,7 +187,9 @@ async function loadMouse() {
         uv[i * 2 + 1] = (w.z - bb.min.z) / (bb.max.z - bb.min.z);
       }
       mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-      const mat = new THREE.MeshStandardMaterial({ map: buttonTexture(left ? drawLeft : drawRight), roughness: 0.5, side: THREE.DoubleSide });
+      const draw = left ? drawLeft : drawRight;
+      const mat = new THREE.MeshStandardMaterial({ map: buttonTexture(draw), roughness: 0.5, side: THREE.DoubleSide });
+      films.push({ mat, dark: mat.map!, white: buttonTexture(draw, true) });
       mesh.material = mat;
       // Hinge at the click's rear edge (rear = +Z), top: pressing dips the front tip.
       const hinge = new THREE.Group();
@@ -187,7 +200,22 @@ async function loadMouse() {
     }
   }
 
-  return { root, buttons };
+  // White shell: every shell material (incl. button clones) gets an inverted color; the click films swap texture.
+  const shell: { mat: THREE.MeshStandardMaterial; dark: THREE.Color; white: THREE.Color }[] = [];
+  model.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    for (const mat of (Array.isArray(m) ? m : m ? [m] : []) as THREE.MeshStandardMaterial[]) {
+      if (mat.map || shell.some((s) => s.mat === mat)) continue;
+      const dark = mat.color.clone();
+      shell.push({ mat, dark, white: new THREE.Color(0.9 - dark.r * 0.8, 0.9 - dark.g * 0.8, 0.9 - dark.b * 0.8) });
+    }
+  });
+  const setWhite = (on: boolean) => {
+    for (const s of shell) s.mat.color.copy(on ? s.white : s.dark);
+    for (const f of films) f.mat.map = on ? f.white : f.dark;
+  };
+
+  return { root, buttons, setWhite };
 }
 
 // ---- Scene, picking, animation ----
@@ -235,7 +263,15 @@ export async function mountMouse(el: HTMLElement, onPick: (role: ButtonRole) => 
   controls.minDistance = 0.12;
   controls.maxDistance = 0.5;
 
-  const { root, buttons } = await loadMouse();
+  const loaded = await loadMouse();
+  const { root, buttons } = loaded;
+  let white = false;
+  const setWhite = (on: boolean) => {
+    white = on;
+    loaded.setWhite(on);
+    // Shell colors were just reset by loaded.setWhite; textured films keep a plain white base.
+    for (const b of buttons.values()) for (const m of b.mats) m.userData.base = m.map ? new THREE.Color(1, 1, 1) : m.color.clone();
+  };
   scene.add(root);
   el.replaceChildren(renderer.domElement);
 
@@ -287,7 +323,18 @@ export async function mountMouse(el: HTMLElement, onPick: (role: ButtonRole) => 
       if (b.rotate) b.obj.quaternion.copy(b.baseQuat).multiply(q.setFromAxisAngle(b.rotate.axis, b.rotate.angle * b.t));
       if (b.move) b.obj.position.copy(b.basePos).addScaledVector(b.move.dir, b.move.dist * b.t);
       const glow = role === selected ? 0.55 : role === hovered ? 0.25 : 0;
-      for (const m of b.mats) m.emissive.copy(ACCENT).multiplyScalar(glow);
+      for (const m of b.mats) {
+        // Emissive glow washes out on a white shell, so tint the base color orange instead.
+        m.userData.base ??= m.color.clone();
+        if (white) {
+          // hover 0.8, selected 1: tone mapping washes out weaker tints on a bright shell
+          m.color.copy(m.userData.base).lerp(ACCENT, glow ? Math.min(0.6 + glow * 0.8, 1) : 0);
+          m.emissive.copy(ACCENT).multiplyScalar(glow * 0.5);
+        } else {
+          m.color.copy(m.userData.base);
+          m.emissive.copy(ACCENT).multiplyScalar(glow);
+        }
+      }
     }
     controls.update();
     renderer.render(scene, camera);
@@ -306,5 +353,6 @@ export async function mountMouse(el: HTMLElement, onPick: (role: ButtonRole) => 
       selected = role;
     },
     press,
+    setWhite,
   };
 }

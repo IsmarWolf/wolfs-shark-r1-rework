@@ -1045,10 +1045,37 @@ function renderAll() {
   renderApplyBar();
 }
 
+// Look toggles (light theme, white mouse shell), remembered on this PC.
+const pref = (key: string) => {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+};
+const lookToggle = (id: string, key: string, apply: (on: boolean) => void) => {
+  const btn = $(id);
+  const set = (on: boolean) => {
+    btn.setAttribute("aria-pressed", String(on));
+    apply(on);
+    try {
+      localStorage.setItem(key, on ? "1" : "0");
+    } catch {}
+  };
+  set(pref(key));
+  btn.addEventListener("click", () => set(btn.getAttribute("aria-pressed") !== "true"));
+};
+lookToggle("theme", "r1-light", (on) => {
+  if (on) document.documentElement.dataset.theme = "light";
+  else delete document.documentElement.dataset.theme;
+});
+lookToggle("mouse-color", "r1-white-mouse", (on) => view?.setWhite(on));
+
 mountMouse($("mouse-view"), selectButton)
   .then((v) => {
     view = v;
     v.select(selected);
+    v.setWhite(pref("r1-white-mouse"));
   })
   .catch((e) => {
     $("mouse-view").firstElementChild!.textContent = "3D model failed to load";
