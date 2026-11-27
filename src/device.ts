@@ -55,7 +55,11 @@ async function findMouse(): Promise<HIDDevice | null> {
   const notes: string[] = [];
   for (const d of devs) {
     if (!d.opened) await d.open().catch((e) => notes.push(`open failed: ${e?.message ?? e}`));
-    notes.push(`${d.productId.toString(16)} pages ${d.collections.map((c) => c.usagePage.toString(16)).join(",") || "none"}${d.opened ? "" : " (closed)"}`);
+    const cols = d.collections.map((c) => {
+      const ids = (c.featureReports ?? []).map((f) => f.reportId).join("/");
+      return c.usagePage.toString(16) + (ids ? ` f${ids}` : "");
+    });
+    notes.push(`${d.productId.toString(16)} pages ${cols.join(",") || "none"}${d.opened ? "" : " (closed)"}`);
     if (d.opened && hasPage(d, P.STATUS_USAGE_PAGE) && !listening.has(d)) {
       d.addEventListener("inputreport", onInput);
       listening.add(d);
@@ -71,10 +75,8 @@ async function findMouse(): Promise<HIDDevice | null> {
 /** Shows the browser's device picker. Must run from a click. */
 export async function connectMouse() {
   if (!hid) throw new Error("This browser has no WebHID. Use Chrome or Edge.");
-  const filters = [P.PID_WIRED, P.PID_DONGLE].flatMap((productId) =>
-    [P.FEATURE_USAGE_PAGE, P.STATUS_USAGE_PAGE].map((usagePage) => ({ vendorId: P.VID, productId, usagePage })),
-  );
-  await hid.requestDevice({ filters });
+  // No usagePage in the filter: with one, Chrome granted only the Consumer (0x0C) collection of the dongle.
+  await hid.requestDevice({ filters: [P.PID_WIRED, P.PID_DONGLE].map((productId) => ({ vendorId: P.VID, productId })) });
   return !!(await findMouse());
 }
 
