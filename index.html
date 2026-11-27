@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>R1 Control</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="/src/assets/logo.png" alt="Wolf Attack" />
+        <span class="brand-sub">R1 Control</span>
+      </div>
+      <div class="topbar-right">
+        <label class="profile-pick"><span>Profile</span><select id="profile-select" aria-label="Active profile"></select></label>
+        <div id="battery" class="pill" tabindex="0" hidden><span class="batt"><span id="battery-fill"></span></span><span id="battery-text"></span></div>
+        <div id="device" class="pill pill-off"><span class="dot"></span><span id="device-text">Searching…</span></div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage-panel">
+        <div id="mouse-view" class="mouse-view">
+          <div class="mouse-view-placeholder">Loading model…</div>
+        </div>
+        <div class="view-hint">Click a button on the mouse to remap it · drag to rotate</div>
+        <div class="readout">
+          <div class="readout-label">Active DPI</div>
+          <div id="readout-dpi" class="readout-value">—</div>
+          <div id="readout-meta" class="readout-meta"></div>
+        </div>
+      </section>
+
+      <aside class="controls">
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="perf" class="is-on">Performance</button>
+          <button role="tab" data-tab="buttons">Buttons</button>
+          <button role="tab" data-tab="macros">Macros</button>
+          <button role="tab" data-tab="profiles">Profiles</button>
+          <button role="tab" data-tab="device">Device</button>
+        </nav>
+
+        <div class="tab-body">
+          <div class="tab" data-panel="perf">
+            <section class="card">
+              <div class="card-head">
+                <h2>DPI Stages</h2>
+                <button id="add-stage" class="ghost" type="button">+ Add</button>
+              </div>
+              <ol id="stages" class="stages"></ol>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Polling Rate</h2></div>
+              <div id="rates" class="segmented" role="radiogroup" aria-label="Polling rate"></div>
+              <p id="rate-hint" class="note"></p>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Sensor</h2></div>
+              <label class="toggle"><input id="angle-snap" type="checkbox" /><span><b>Angle snap</b><small>Straightens shaky lines. Good for drawing, usually off for gaming.</small></span></label>
+              <label class="toggle"><input id="ripple" type="checkbox" /><span><b>Ripple control</b><small>Smooths sensor jitter at high DPI, at the cost of a little latency.</small></span></label>
+            </section>
+          </div>
+
+          <div class="tab" data-panel="buttons" hidden>
+            <section id="buttons-home" class="card">
+              <div class="card-head"><h2>Buttons</h2><button id="reset-buttons" class="ghost" type="button">Restore defaults</button></div>
+              <ul id="buttons" class="row-list"></ul>
+            </section>
+            <section id="binding" class="card binding" hidden></section>
+          </div>
+
+          <div class="tab" data-panel="macros" hidden>
+            <section class="card">
+              <div class="card-head">
+                <h2>Macro Library</h2>
+                <div class="head-actions">
+                  <button id="macro-import" class="ghost" type="button">Import</button>
+                  <button id="macro-new" class="ghost" type="button">+ New</button>
+                </div>
+              </div>
+              <ul id="macro-list" class="chip-list"></ul>
+            </section>
+            <section class="card">
+              <div id="macro-editor"></div>
+            </section>
+          </div>
+
+          <div class="tab" data-panel="profiles" hidden>
+            <section class="card">
+              <div class="card-head">
+                <h2>Profiles</h2>
+                <div class="head-actions">
+                  <button id="profile-import" class="ghost" type="button">Import</button>
+                  <button id="profile-new" class="ghost" type="button">+ New</button>
+                </div>
+              </div>
+              <ul id="profile-list" class="profile-list"></ul>
+              <p class="note">Saved on this PC. Switch, then Apply to load it onto the mouse.</p>
+            </section>
+          </div>
+
+          <div class="tab" data-panel="device" hidden>
+            <section class="card">
+              <div class="card-head"><h2>Power</h2></div>
+              <label class="slider-row"><span>Sleep after</span><input id="sleep" type="range" min="1" max="60" /><output id="sleep-out"></output></label>
+              <label class="slider-row"><span>Deep sleep after</span><input id="deep-sleep" type="range" min="1" max="60" /><output id="deep-sleep-out"></output></label>
+              <p class="note">Shorter times save battery; the mouse wakes on the next move or click.</p>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Key Response</h2></div>
+              <label class="slider-row"><span>Debounce</span><input id="debounce" type="range" min="2" max="25" /><output id="debounce-out"></output></label>
+              <p class="note">Lower is faster. Raise it if a worn switch starts double-clicking.</p>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>App</h2></div>
+              <label class="toggle"><input id="tray" type="checkbox" /><span><b>Keep running in the tray</b><small>Closing the window leaves R1 Control running by the clock. Click the icon to reopen, right-click to quit.</small></span></label>
+              <label class="toggle"><input id="autostart" type="checkbox" /><span><b>Start with Windows</b><small>Opens quietly in the tray when you sign in.</small></span></label>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>System</h2></div>
+              <div class="row-actions">
+                <button id="mouse-settings" class="secondary" type="button">Windows mouse settings</button>
+                <button id="factory-reset" class="secondary danger" type="button">Factory reset mouse</button>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div id="apply-bar" class="apply-bar">
+          <span id="apply-text">All changes are on the mouse</span>
+          <button id="apply" class="primary" type="button" disabled>Apply to mouse</button>
+        </div>
+      </aside>
+    </main>
+
+    <input id="file-input" type="file" accept=".json,application/json" hidden />
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
