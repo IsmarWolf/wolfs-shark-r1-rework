@@ -968,7 +968,20 @@ confirmClick($("factory-reset"), "Click again to reset the mouse", async () => {
 if (!isDesktop) {
   $("app-card").hidden = true;
   $("mouse-settings").hidden = true;
-  $("browser-warn").hidden = webHidSupported;
+  if (!webHidSupported) {
+    // Full-screen notice; the button unlocks after a short countdown so it gets read, not clicked away.
+    const warn = $("browser-warn"), ok = $<HTMLButtonElement>("browser-warn-ok");
+    warn.hidden = false;
+    let left = 5;
+    const tick = () => {
+      ok.disabled = left > 0;
+      ok.textContent = left > 0 ? `I understand (${left})` : "I understand";
+      if (left-- > 0) setTimeout(tick, 1000);
+      else ok.focus();
+    };
+    tick();
+    ok.addEventListener("click", () => (warn.hidden = true));
+  }
   $("connect").addEventListener("click", () =>
     connectMouse()
       .then((ok) => (ok ? pollDevice() : toast("Pick the Attack Shark R1 in the list", "err")))
@@ -1010,6 +1023,14 @@ function renderApplyBar() {
 
 $("apply").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("apply");
+  // Web: no mouse yet means no permission yet, so open the picker straight from this click.
+  if (!isDesktop && !(await invoke<Device>("device_status").catch(() => null))) {
+    if (!webHidSupported) return toast("This browser can't reach the mouse. Use Chrome or Edge.", "err");
+    toast("Connect your mouse first: pick it in the list");
+    const ok = await connectMouse().catch(() => false);
+    pollDevice();
+    if (!ok) return toast("Mouse not connected. Press Connect mouse, then Apply again.", "err");
+  }
   btn.setAttribute("aria-busy", "true");
   document.body.classList.add("busy");
   const p = prof();

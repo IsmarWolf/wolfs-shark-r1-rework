@@ -60,12 +60,17 @@ async function findMouse(): Promise<HIDDevice | null> {
       return c.usagePage.toString(16) + (ids ? ` f${ids}` : "");
     });
     notes.push(`${d.productId.toString(16)} pages ${cols.join(",") || "none"}${d.opened ? "" : " (closed)"}`);
-    if (d.opened && hasPage(d, P.STATUS_USAGE_PAGE) && !listening.has(d)) {
+    // Listen on every opened device: Chrome on Windows can hide the status collection yet still deliver its reports.
+    if (d.opened && !listening.has(d)) {
       d.addEventListener("inputreport", onInput);
       listening.add(d);
     }
   }
-  const feature = devs.find((d) => d.opened && hasPage(d, P.FEATURE_USAGE_PAGE)) ?? null;
+  // Chrome on Windows drops the 0x0B collection from `collections` for the 2.4G dongle (only 0x0C shows), but the
+  // merged HID interface may still route feature reports to it by report id, so fall back to any opened device.
+  // shortcut: unproven fallback; if the mouse ignores it, the web build can't configure the dongle on Windows.
+  const feature =
+    devs.find((d) => d.opened && hasPage(d, P.FEATURE_USAGE_PAGE)) ?? devs.find((d) => d.opened) ?? null;
   if (!feature) Object.assign(live, { battery: null, asleep: false, dpiStage: null });
   // What the browser actually exposed, for the "not found" error.
   lastSeen = devs.length ? notes.join("; ") : "no permitted device";
@@ -86,7 +91,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function sendReport(dev: HIDDevice, r: Uint8Array) {
   const info = dev.collections.flatMap((c) => c.featureReports ?? []).find((f) => f.reportId === r[0]);
   const size = info?.items?.reduce((n, i) => n + (i.reportSize * i.reportCount) / 8, 0) ?? 0;
-  const data = new Uint8Array(Math.max(size, r.length - 1));
+  // When Chrome hides the collection, fall back to its Windows FeatureReportByteLength: 134 incl. the report id
+  // (HidP_GetCaps on the dongle's MI_02 Col04).
+  const data = new Uint8Array(Math.max(size || 133, r.length - 1));
   data.set(r.subarray(1));
   return dev.sendFeatureReport(r[0], data);
 }

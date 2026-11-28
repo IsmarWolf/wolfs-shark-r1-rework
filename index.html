@@ -8,9 +8,15 @@
     <script type="module" src="/src/main.ts" defer></script>
   </head>
   <body>
-    <div id="browser-warn" class="browser-warn" role="alert" hidden>
-      This browser can't talk to the mouse. Open this page in <b>Chrome</b> or <b>Edge</b> (or another Chromium browser) on a computer,
-      or download the desktop app from the releases page.
+    <div id="browser-warn" class="browser-warn" role="alertdialog" aria-modal="true" aria-labelledby="browser-warn-title" hidden>
+      <div class="browser-warn-box">
+        <h2 id="browser-warn-title">This browser can't talk to the mouse</h2>
+        <p>Changing settings needs <b>Chrome</b> or <b>Edge</b> (or another Chromium browser) on a computer.
+          Firefox and Safari don't support it, so nothing you change here will reach the mouse.</p>
+        <p>You can also get the desktop app from the
+          <a href="https://github.com/IsmarWolf/wolfs-shark-r1-rework/releases" target="_blank" rel="noopener">releases page</a>.</p>
+        <button id="browser-warn-ok" class="primary" type="button" disabled>I understand</button>
+      </div>
     </div>
     <header class="topbar">
       <div class="brand">
