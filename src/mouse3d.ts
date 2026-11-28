@@ -123,7 +123,7 @@ function buttonTexture(draw: (g: G) => void, white = false) {
 // ---- Load the mouse ----
 // OBJ from source/mouse.obj, split into named parts (body, left_click, right_click, middle_scroll, dpi, side_forward, side_back).
 // Modeled with front = +X, up = +Y, length 3.52 units; scaled to the real 118.7 mm and turned so front = -Z.
-const MODEL_DIR = import.meta.env.BASE_URL + "models/computer_mouse/";
+const MODEL_DIR = "/models/computer_mouse/";
 const LEN = 0.1187, PRESS = 0.04;
 
 type Btn = {

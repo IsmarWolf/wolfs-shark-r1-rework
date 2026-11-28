@@ -10,9 +10,7 @@ Not affiliated with Attack Shark.
 
 ## Download
 
-**No install:** open the [web version](https://ismarwolf.github.io/wolfs-shark-r1-rework/) in Chrome or Edge, press *Connect mouse* and pick the R1. Settings are saved on the mouse. Tray icon and start with Windows need the desktop app.
-
-**Desktop app:** get the installer from [Releases](../../releases): `R1 Control_x.y.z_x64-setup.exe`. Windows 10/11, x64.
+Get the installer from [Releases](../../releases): `R1 Control_x.y.z_x64-setup.exe`. Windows 10/11, x64.
 
 Close the vendor app before using R1 Control. Both talk to the mouse, and only one should at a time.
 
