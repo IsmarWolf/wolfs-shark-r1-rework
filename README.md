@@ -50,3 +50,7 @@ cargo test --manifest-path src-tauri/Cargo.toml   # protocol tests
 ```
 
 Built with Tauri 2, TypeScript and three.js.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, study and modify for noncommercial purposes. Commercial use or resale is not allowed without permission.
